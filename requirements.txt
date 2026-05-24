@@ -1,0 +1,27 @@
+# ---------------------------------------------------------------------------
+# requirements.txt
+# ---------------------------------------------------------------------------
+# These are the Python libraries the project needs.
+# Install them all at once with:
+#
+#     pip install -r requirements.txt
+#
+# (See the README for full, step-by-step setup instructions.)
+# ---------------------------------------------------------------------------
+
+# Web interface: turns our Python script into a page we open in the browser.
+streamlit>=1.30
+
+# YOLOv8 detector + the built-in ByteTrack tracker.
+# Installing ultralytics also installs PyTorch (the deep-learning engine).
+ultralytics>=8.2.0
+
+# OpenCV: reads the uploaded video frame by frame and writes the output video.
+opencv-python>=4.8.0
+
+# NumPy: fast numerical arrays. Used internally by the libraries above and by us.
+numpy>=1.24
+
+# lapx: provides the fast "linear assignment" maths that ByteTrack uses to match
+# each new detection to the correct existing person. Tracking needs this.
+lapx>=0.5.5

@@ -1,0 +1,24 @@
+# ---------------------------------------------------------------------------
+# .gitignore  -  files Git should NOT upload to GitHub
+# ---------------------------------------------------------------------------
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# YOLO model weights (these download automatically at runtime, ~6 MB)
+*.pt
+
+# App data: uploaded videos and processed output videos (can be large)
+data/
+
+# Operating-system / editor clutter
+.DS_Store
+.idea/
+.vscode/
