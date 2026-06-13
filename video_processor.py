@@ -1,28 +1,3 @@
-"""
-video_processor.py
-==================
-The orchestrator. This is the function the Streamlit app calls. It opens the
-uploaded video, then for EVERY frame it:
-
-    1. detects + tracks people          (detector.py)
-    2. updates the unique-people count  (tracker.py)
-    3. draws boxes, IDs and the count   (drawing.py)
-    4. writes the frame to a new video
-
-When the video ends, it returns a result dictionary with the output video
-path, the final unique-people count and a set of measurements that the
-case-study chapter of the thesis can use directly:
-
-    - frames_processed    total number of frames the loop ran on
-    - max_per_frame       largest number of active tracks in any single frame
-    - avg_per_frame       average number of active tracks per frame
-    - elapsed_seconds     wall-clock processing time
-    - processing_fps      frames_processed / elapsed_seconds
-    - per_frame_counts    list of active-track counts, one per frame
-    - source_fps          frame rate reported by the input video
-    - width, height       resolution of the input video
-"""
-
 from pathlib import Path
 import time
 
