@@ -10,13 +10,15 @@ Run it from a terminal, inside the project folder, with:
 Streamlit then opens a page in your browser where you can:
   1. upload a video,
   2. click a button to process it,
-  3. see the total number of UNIQUE people, plus the annotated video.
+  3. see the total number of UNIQUE people, the annotated video, and a set
+     of measurements that can be quoted directly in the thesis case study.
 
 This file is ONLY the user interface. All the heavy AI work happens in
-video_processor.py, which we simply call from here. Keeping the interface
-and the processing logic in separate files keeps the project clean and easy
-to explain in your thesis.
+video_processor.py, which we simply call from here.
 """
+
+import csv
+import io
 
 import streamlit as st
 
@@ -27,10 +29,8 @@ from video_processor import process_video    # the processing engine (same folde
 # ---------------------------------------------------------------------------
 # 1. ONE-TIME SETUP
 # ---------------------------------------------------------------------------
-# Make sure the data/ and models/ folders exist before we try to use them.
 config.create_directories()
 
-# Basic page configuration (title shown on the browser tab + page layout).
 st.set_page_config(page_title="People Counter", layout="centered")
 
 
@@ -43,8 +43,7 @@ st.write(
     "person with **ByteTrack**, and count how many **different** people appear."
 )
 
-# A small read-only sidebar so you (and your thesis examiner) can see the
-# current settings at a glance. The values come straight from config.py.
+# A small read-only sidebar so the current settings are visible at a glance.
 with st.sidebar:
     st.header("Settings")
     st.write(f"**Model:** {config.MODEL_NAME}")
@@ -56,60 +55,101 @@ with st.sidebar:
 # ---------------------------------------------------------------------------
 # 3. FILE UPLOAD
 # ---------------------------------------------------------------------------
-# st.file_uploader returns None until the user actually picks a file.
 uploaded_file = st.file_uploader(
     "Choose a video file",
     type=["mp4", "avi", "mov", "mkv"],
 )
 
 if uploaded_file is not None:
-    # Save the uploaded video into data/input/ so OpenCV can read it from disk.
     input_path = config.INPUT_DIR / uploaded_file.name
     with open(input_path, "wb") as f:
         f.write(uploaded_file.getbuffer())
 
-    # Show the original video so the user can confirm the correct file was chosen.
     st.subheader("Original video")
     st.video(str(input_path))
 
-    # 4. PROCESS BUTTON ------------------------------------------------------
     if st.button("Count people", type="primary"):
 
-        # A progress bar that the engine will update as it works through frames.
         progress_bar = st.progress(0.0, text="Starting...")
 
         def update_progress(fraction: float) -> None:
-            """Called by the engine after each frame. 'fraction' goes 0.0 -> 1.0."""
             percent = int(fraction * 100)
             progress_bar.progress(fraction, text=f"Processing... {percent}%")
 
-        # Run the actual detection + tracking + counting. On CPU this can take a
-        # while, so we also show a spinner for friendly feedback.
         with st.spinner("Analysing the video, please wait..."):
-            output_path, unique_people = process_video(
+            result = process_video(
                 input_path=str(input_path),
                 progress_callback=update_progress,
             )
 
         progress_bar.progress(1.0, text="Done!")
 
-        # 5. SHOW RESULTS ----------------------------------------------------
+        # ---------------------------------------------------------------
+        # 4. RESULTS
+        # ---------------------------------------------------------------
         st.success("Processing complete!")
-        st.metric(label="Total unique people", value=unique_people)
+
+        # The headline number stays prominent: unique people across the clip.
+        st.metric(label="Total unique people", value=result["unique_people"])
+
+        # Secondary metrics, laid out exactly like the HOG + SVM app so the
+        # two apps can be compared on the same clip directly.
+        col1, col2, col3 = st.columns(3)
+        col1.metric(
+            label="Max per-frame count",
+            value=result["max_per_frame"],
+        )
+        col2.metric(
+            label="Average per-frame count",
+            value=f"{result['avg_per_frame']:.2f}",
+        )
+        col3.metric(
+            label="Processing speed (fps)",
+            value=f"{result['processing_fps']:.2f}",
+        )
+
+        col4, col5, col6 = st.columns(3)
+        col4.metric(
+            label="Frames processed",
+            value=result["frames_processed"],
+        )
+        col5.metric(
+            label="Wall-clock time",
+            value=f"{result['elapsed_seconds']:.2f} s",
+        )
+        col6.metric(
+            label="Resolution",
+            value=f"{result['width']}x{result['height']}",
+        )
 
         st.subheader("Processed video")
-        # Show the annotated video (boxes + IDs drawn on it). Note: depending on
-        # the codec, in-browser playback may not work for every file - the
-        # download button below always works.
-        st.video(output_path)
+        st.caption(
+            "Green boxes are the people YOLOv8 detected; the number on each "
+            "box is the ByteTrack identifier. Top-left banner shows the "
+            "running unique-people count."
+        )
+        st.video(result["output_path"])
 
-        # A download button so the user can always save the processed file.
-        with open(output_path, "rb") as f:
+        # Download the processed video.
+        with open(result["output_path"], "rb") as f:
             st.download_button(
                 label="Download processed video",
                 data=f,
                 file_name="processed_" + uploaded_file.name,
                 mime="video/mp4",
             )
+
+        # Download per-frame counts as CSV (for the thesis evidence).
+        csv_buffer = io.StringIO()
+        w = csv.writer(csv_buffer)
+        w.writerow(["frame_index", "active_tracks"])
+        for i, c in enumerate(result["per_frame_counts"]):
+            w.writerow([i, c])
+        st.download_button(
+            label="Download per-frame counts (CSV)",
+            data=csv_buffer.getvalue(),
+            file_name="processed_" + uploaded_file.name.rsplit(".", 1)[0] + "_counts.csv",
+            mime="text/csv",
+        )
 else:
     st.info("Upload a video file above to get started.")
